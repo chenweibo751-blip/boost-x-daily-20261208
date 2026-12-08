@@ -1,12 +1,20 @@
-// Entry program for the make.fun X boost bounty (2026-12-08 round).
-// The entry itself is the four quote posts listed in POSTS.json;
-// this program hands that list to the grader by copying it to /output.
-import { copyFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
 
-const botDir = process.env.MAKEFUN_BOT_DIR ?? '/bot';
-const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-
-mkdirSync(outputDir, { recursive: true });
-copyFileSync(join(botDir, 'POSTS.json'), join(outputDir, 'POSTS.json'));
-console.log('POSTS.json copied to output: 4 quote posts by @Xiaoci001');
+const sourceDir = process.env.MAKEFUN_BOT_DIR || ".";
+const targetDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+const raw = readFileSync(resolve(sourceDir, "POSTS.json"), "utf8");
+const parsed = JSON.parse(raw) as { posts: string[] };
+if (!Array.isArray(parsed.posts) || parsed.posts.length !== 4) {
+  throw new Error("expected exactly four quote post URLs");
+}
+for (const url of parsed.posts) {
+  if (!url.startsWith("https://x.com/Xiaoci001/status/")) {
+    throw new Error(`unexpected post URL: ${url}`);
+  }
+}
+mkdirSync(targetDir, { recursive: true });
+writeFileSync(resolve(targetDir, "POSTS.json"), JSON.stringify(parsed, null, 2) + "\n");
+const unique = new Set(parsed.posts);
+if (unique.size !== parsed.posts.length) throw new Error("duplicate post URL");
+console.log(`validated and exported ${unique.size} distinct quote posts`);
